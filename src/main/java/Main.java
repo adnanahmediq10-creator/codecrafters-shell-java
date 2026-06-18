@@ -190,7 +190,12 @@ public class Main {
                                 if (files != null) {
                                     for (File f : files) {
                                         if (f.getName().startsWith(prefix)) {
-                                            candidates.add(new Candidate(dirPathStr + f.getName()));
+                                            String candidateValue = dirPathStr + f.getName();
+                                            if (f.isDirectory()) {
+                                                candidates.add(new Candidate(candidateValue + "/", f.getName() + "/", null, null, null, null, false));
+                                            } else {
+                                                candidates.add(new Candidate(candidateValue));
+                                            }
                                         }
                                     }
                                 }
