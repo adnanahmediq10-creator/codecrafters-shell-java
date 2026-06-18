@@ -42,6 +42,17 @@ public class Main {
     for (int i = 0; i < line.length(); i++) {
         char ch = line.charAt(i);
 
+        // Backslash escaping (only outside quotes)
+        if (ch == '\\' && !inSingleQuote && !inDoubleQuote) {
+
+            if (i + 1 < line.length()) {
+                current.append(line.charAt(i + 1));
+                i++;
+            }
+
+            continue;
+        }
+
         if (ch == '\'' && !inDoubleQuote) {
             inSingleQuote = !inSingleQuote;
             continue;
