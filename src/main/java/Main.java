@@ -170,6 +170,30 @@ public class Main {
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
                         String word = line.word();
                         if (line.wordIndex() > 0) {
+                            if (line.words().size() > 0) {
+                                String cmd = line.words().get(0);
+                                if (commandCompletions.containsKey(cmd)) {
+                                    String scriptPath = commandCompletions.get(cmd);
+                                    try {
+                                        ProcessBuilder pb = new ProcessBuilder(scriptPath);
+                                        Process p = pb.start();
+                                        p.waitFor();
+                                        java.io.BufferedReader br = new java.io.BufferedReader(
+                                            new java.io.InputStreamReader(p.getInputStream())
+                                        );
+                                        String outputLine;
+                                        while ((outputLine = br.readLine()) != null) {
+                                            outputLine = outputLine.trim();
+                                            if (!outputLine.isEmpty()) {
+                                                candidates.add(new Candidate(outputLine));
+                                            }
+                                        }
+                                    } catch (Exception e) {
+                                        // Ignore
+                                    }
+                                    return;
+                                }
+                            }
                             String dirPathStr = "";
                             String prefix = word;
                             int lastSlash = word.lastIndexOf('/');
