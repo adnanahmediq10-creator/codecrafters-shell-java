@@ -11,10 +11,14 @@ public class Main {
             String input = scanner.nextLine();
 
             if (input.equals("exit")) {
-                break; // exits the loop and ends the program
+                break;
+            } 
+            else if (input.startsWith("echo ")) {
+                System.out.println(input.substring(5));
+            } 
+            else {
+                System.out.println(input + ": command not found");
             }
-
-            System.out.println(input + ": command not found");
         }
     }
 }
