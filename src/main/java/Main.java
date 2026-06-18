@@ -19,7 +19,8 @@ public class Main {
         for (String dir : directories) {
             Path executablePath = Path.of(dir, command);
 
-            if (Files.exists(executablePath) && Files.isExecutable(executablePath)) {
+            if (Files.exists(executablePath)
+                    && Files.isExecutable(executablePath)) {
                 return executablePath;
             }
         }
@@ -28,9 +29,11 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
+
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
+
             System.out.print("$ ");
 
             String input = scanner.nextLine();
@@ -39,31 +42,40 @@ public class Main {
                 break;
             }
 
+            else if (input.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+            }
+
             else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             }
 
             else if (input.startsWith("type ")) {
+
                 String command = input.substring(5);
 
                 if (command.equals("echo")
                         || command.equals("exit")
-                        || command.equals("type")) {
+                        || command.equals("type")
+                        || command.equals("pwd")) {
 
                     System.out.println(command + " is a shell builtin");
-                } else {
+                }
+                else {
 
                     Path executable = findExecutable(command);
 
                     if (executable != null) {
                         System.out.println(command + " is " + executable);
-                    } else {
+                    }
+                    else {
                         System.out.println(command + ": not found");
                     }
                 }
             }
 
             else {
+
                 String[] parts = input.split(" ");
                 String commandName = parts[0];
 
@@ -72,7 +84,8 @@ public class Main {
                 if (executable != null) {
 
                     List<String> command = new ArrayList<>();
-                    command.add(commandName);
+
+                    command.add(executable.toString());
 
                     for (int i = 1; i < parts.length; i++) {
                         command.add(parts[i]);
@@ -80,20 +93,13 @@ public class Main {
 
                     ProcessBuilder pb = new ProcessBuilder(command);
 
-                    pb.directory(executable.getParent().toFile());
-
-                    pb.environment().put(
-                            "PATH",
-                            executable.getParent().toString()
-                                    + File.pathSeparator
-                                    + System.getenv("PATH"));
-
                     pb.inheritIO();
 
                     Process process = pb.start();
                     process.waitFor();
 
-                } else {
+                }
+                else {
                     System.out.println(commandName + ": command not found");
                 }
             }
