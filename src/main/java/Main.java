@@ -210,7 +210,7 @@ public class Main {
                             return;
                         } else if (tabCount >= 2) {
                             reader.printAbove(String.join("  ", uniqueMatches));
-                            candidates.add(new Candidate(word)); // Prevent JLine from beeping
+                            candidates.add(new Candidate(word, word, null, null, null, null, false)); // Prevent JLine from beeping and appending a space
                             lastCompletionWord = "";
                             tabCount = 0;
                         }
