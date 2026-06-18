@@ -155,8 +155,9 @@ public class Main {
                         }
                     }
                 })
-                .option(LineReader.Option.BEEP_BEFORE_COMPLETION, false)
                 .build();
+
+        reader.setVariable("bell-style", "none");
 
         try {
             while (true) {
