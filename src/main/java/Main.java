@@ -5,6 +5,9 @@ import java.nio.file.Path;
 
 public class Main {
 
+    private static Path currentDirectory =
+            Path.of(System.getProperty("user.dir")).toAbsolutePath();
+
     private static Path findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
 
@@ -41,7 +44,22 @@ public class Main {
             }
 
             else if (input.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory);
+            }
+
+            else if (input.startsWith("cd ")) {
+
+                String directory = input.substring(3);
+
+                Path target = Path.of(directory);
+
+                if (Files.exists(target) && Files.isDirectory(target)) {
+                    currentDirectory = target.toAbsolutePath().normalize();
+                } else {
+                    System.out.println(
+                            "cd: " + directory + ": No such file or directory"
+                    );
+                }
             }
 
             else if (input.startsWith("echo ")) {
@@ -55,7 +73,8 @@ public class Main {
                 if (command.equals("echo")
                         || command.equals("exit")
                         || command.equals("type")
-                        || command.equals("pwd")) {
+                        || command.equals("pwd")
+                        || command.equals("cd")) {
 
                     System.out.println(command + " is a shell builtin");
                 }
@@ -65,8 +84,7 @@ public class Main {
 
                     if (executable != null) {
                         System.out.println(command + " is " + executable);
-                    }
-                    else {
+                    } else {
                         System.out.println(command + ": not found");
                     }
                 }
@@ -83,20 +101,14 @@ public class Main {
 
                     ProcessBuilder pb = new ProcessBuilder(parts);
 
-                    pb.environment().put(
-                            "PATH",
-                            executable.getParent().toString()
-                                    + File.pathSeparator
-                                    + System.getenv("PATH")
-                    );
+                    pb.directory(currentDirectory.toFile());
 
                     pb.inheritIO();
 
                     Process process = pb.start();
                     process.waitFor();
 
-                }
-                else {
+                } else {
                     System.out.println(commandName + ": command not found");
                 }
             }
