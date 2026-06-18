@@ -145,6 +145,9 @@ public class Main {
                 .terminal(terminal)
                 .parser(parser)
                 .completer(new Completer() {
+                    private String lastCompletionWord = "";
+                    private int tabCount = 0;
+
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
                         List<String> commands = new ArrayList<>();
@@ -180,8 +183,36 @@ public class Main {
                             }
                         }
 
-                        for (String match : uniqueMatches) {
-                            candidates.add(new Candidate(match));
+                        if (uniqueMatches.isEmpty()) {
+                            lastCompletionWord = "";
+                            tabCount = 0;
+                            return;
+                        }
+
+                        if (uniqueMatches.size() == 1) {
+                            candidates.add(new Candidate(uniqueMatches.iterator().next()));
+                            lastCompletionWord = "";
+                            tabCount = 0;
+                            return;
+                        }
+
+                        // Multiple matches!
+                        String currentLine = line.line();
+                        if (currentLine.equals(lastCompletionWord)) {
+                            tabCount++;
+                        } else {
+                            lastCompletionWord = currentLine;
+                            tabCount = 1;
+                        }
+
+                        if (tabCount == 1) {
+                            // Ring the bell by leaving candidates list empty (so JLine automatically beeps)
+                            return;
+                        } else if (tabCount >= 2) {
+                            reader.printAbove(String.join("  ", uniqueMatches));
+                            candidates.add(new Candidate(word)); // Prevent JLine from beeping
+                            lastCompletionWord = "";
+                            tabCount = 0;
                         }
                     }
                 })
