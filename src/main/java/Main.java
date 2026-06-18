@@ -51,10 +51,18 @@ public class Main {
 
                 String directory = input.substring(3);
 
-                Path target = Path.of(directory);
+                Path target;
+
+                if (Path.of(directory).isAbsolute()) {
+                    target = Path.of(directory);
+                } else {
+                    target = currentDirectory.resolve(directory);
+                }
+
+                target = target.normalize();
 
                 if (Files.exists(target) && Files.isDirectory(target)) {
-                    currentDirectory = target.toAbsolutePath().normalize();
+                    currentDirectory = target;
                 } else {
                     System.out.println(
                             "cd: " + directory + ": No such file or directory"
