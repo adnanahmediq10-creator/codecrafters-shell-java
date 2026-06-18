@@ -195,16 +195,59 @@ public class Main {
                                         pb.environment().put("COMP_POINT", String.valueOf(byteCursor));
                                         Process p = pb.start();
                                         p.waitFor();
-                                        java.io.BufferedReader br = new java.io.BufferedReader(
+                                         java.util.List<String> scriptCandidates = new java.util.ArrayList<>();
+                                         java.io.BufferedReader br = new java.io.BufferedReader(
                                             new java.io.InputStreamReader(p.getInputStream())
-                                        );
-                                        String outputLine;
-                                        while ((outputLine = br.readLine()) != null) {
-                                            outputLine = outputLine.trim();
-                                            if (!outputLine.isEmpty()) {
-                                                candidates.add(new Candidate(outputLine));
-                                            }
-                                        }
+                                         );
+                                         String outputLine;
+                                         while ((outputLine = br.readLine()) != null) {
+                                             outputLine = outputLine.trim();
+                                             if (!outputLine.isEmpty()) {
+                                                 scriptCandidates.add(outputLine);
+                                             }
+                                         }
+
+                                         if (scriptCandidates.isEmpty()) {
+                                             lastCompletionWord = "";
+                                             tabCount = 0;
+                                             return;
+                                         }
+
+                                         if (scriptCandidates.size() == 1) {
+                                             candidates.add(new Candidate(scriptCandidates.get(0)));
+                                             lastCompletionWord = "";
+                                             tabCount = 0;
+                                             return;
+                                         }
+
+                                         // Multiple matches!
+                                         String currentLine = line.line();
+                                         if (currentLine.equals(lastCompletionWord)) {
+                                             tabCount++;
+                                         } else {
+                                             lastCompletionWord = currentLine;
+                                             tabCount = 1;
+                                         }
+
+                                         if (tabCount == 1) {
+                                             // Ring the bell by leaving candidates empty
+                                             return;
+                                         } else if (tabCount >= 2) {
+                                             // Sort alphabetically
+                                             java.util.Set<String> displayNames = new java.util.TreeSet<>(scriptCandidates);
+
+                                             reader.getTerminal().writer().println();
+                                             reader.getTerminal().writer().print(String.join("  ", displayNames));
+                                             reader.getTerminal().writer().println();
+                                             reader.getTerminal().writer().flush();
+                                             reader.callWidget(LineReader.REDRAW_LINE);
+                                             reader.callWidget(LineReader.REDISPLAY);
+
+                                             // Add a dummy candidate to prevent default beep or trailing space
+                                             candidates.add(new Candidate(wordBeingCompleted, wordBeingCompleted, null, null, null, null, false));
+                                             lastCompletionWord = "";
+                                             tabCount = 0;
+                                         }
                                     } catch (Exception e) {
                                         // Ignore
                                     }
