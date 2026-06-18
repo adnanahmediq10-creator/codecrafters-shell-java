@@ -1,4 +1,6 @@
 import java.util.Scanner;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,6 +31,37 @@ public class Main {
         return null;
     }
 
+    private static String[] parseCommand(String line) {
+        List<String> tokens = new ArrayList<>();
+
+        StringBuilder current = new StringBuilder();
+        boolean inSingleQuote = false;
+
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+
+            if (ch == '\'') {
+                inSingleQuote = !inSingleQuote;
+                continue;
+            }
+
+            if (Character.isWhitespace(ch) && !inSingleQuote) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(ch);
+            }
+        }
+
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+
+        return tokens.toArray(new String[0]);
+    }
+
     public static void main(String[] args) throws Exception {
 
         Scanner scanner = new Scanner(System.in);
@@ -39,17 +72,27 @@ public class Main {
 
             String input = scanner.nextLine();
 
-            if (input.equals("exit")) {
+            String[] parts = parseCommand(input);
+
+            if (parts.length == 0) {
+                continue;
+            }
+
+            if (parts[0].equals("exit")) {
                 break;
             }
 
-            else if (input.equals("pwd")) {
+            else if (parts[0].equals("pwd")) {
                 System.out.println(currentDirectory);
             }
 
-            else if (input.startsWith("cd ")) {
+            else if (parts[0].equals("cd")) {
 
-                String directory = input.substring(3);
+                if (parts.length < 2) {
+                    continue;
+                }
+
+                String directory = parts[1];
 
                 Path target;
 
@@ -77,13 +120,27 @@ public class Main {
                 }
             }
 
-            else if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
+            else if (parts[0].equals("echo")) {
+
+                StringBuilder output = new StringBuilder();
+
+                for (int i = 1; i < parts.length; i++) {
+                    if (i > 1) {
+                        output.append(" ");
+                    }
+                    output.append(parts[i]);
+                }
+
+                System.out.println(output);
             }
 
-            else if (input.startsWith("type ")) {
+            else if (parts[0].equals("type")) {
 
-                String command = input.substring(5);
+                if (parts.length < 2) {
+                    continue;
+                }
+
+                String command = parts[1];
 
                 if (command.equals("echo")
                         || command.equals("exit")
@@ -92,8 +149,7 @@ public class Main {
                         || command.equals("cd")) {
 
                     System.out.println(command + " is a shell builtin");
-                }
-                else {
+                } else {
 
                     Path executable = findExecutable(command);
 
@@ -107,7 +163,6 @@ public class Main {
 
             else {
 
-                String[] parts = input.split(" ");
                 String commandName = parts[0];
 
                 Path executable = findExecutable(commandName);
