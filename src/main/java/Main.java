@@ -145,16 +145,43 @@ public class Main {
                 .terminal(terminal)
                 .parser(parser)
                 .completer(new Completer() {
-                    private final StringsCompleter delegate = new StringsCompleter("echo", "exit");
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-                        List<Candidate> all = new ArrayList<>();
-                        delegate.complete(reader, line, all);
-                        String word = line.word();
-                        for (Candidate c : all) {
-                            if (c.value().startsWith(word)) {
-                                candidates.add(c);
+                        List<String> commands = new ArrayList<>();
+                        commands.add("echo");
+                        commands.add("exit");
+                        commands.add("pwd");
+                        commands.add("cd");
+                        commands.add("type");
+
+                        String pathEnv = System.getenv("PATH");
+                        if (pathEnv != null) {
+                            String[] dirs = pathEnv.split(File.pathSeparator);
+                            for (String pathDir : dirs) {
+                                File dir = new File(pathDir);
+                                if (dir.exists() && dir.isDirectory()) {
+                                    File[] files = dir.listFiles();
+                                    if (files != null) {
+                                        for (File f : files) {
+                                            if (f.isFile() && f.canExecute()) {
+                                                commands.add(f.getName());
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                        }
+
+                        String word = line.word();
+                        java.util.Set<String> uniqueMatches = new java.util.TreeSet<>();
+                        for (String cmd : commands) {
+                            if (cmd.startsWith(word)) {
+                                uniqueMatches.add(cmd);
+                            }
+                        }
+
+                        for (String match : uniqueMatches) {
+                            candidates.add(new Candidate(match));
                         }
                     }
                 })
