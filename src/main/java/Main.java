@@ -220,7 +220,16 @@ public class Main {
                                              return;
                                          }
 
-                                         // Multiple matches!
+                                         String lcp = getLongestCommonPrefix(scriptCandidates);
+                                         if (lcp.length() > wordBeingCompleted.length()) {
+                                             for (String match : scriptCandidates) {
+                                                 candidates.add(new Candidate(match));
+                                             }
+                                             lastCompletionWord = "";
+                                             tabCount = 0;
+                                             return;
+                                         }
+
                                          String currentLine = line.line();
                                          if (currentLine.equals(lastCompletionWord)) {
                                              tabCount++;
@@ -230,10 +239,8 @@ public class Main {
                                          }
 
                                          if (tabCount == 1) {
-                                             // Ring the bell by leaving candidates empty
                                              return;
                                          } else if (tabCount >= 2) {
-                                             // Sort alphabetically
                                              java.util.Set<String> displayNames = new java.util.TreeSet<>(scriptCandidates);
 
                                              reader.getTerminal().writer().println();
@@ -243,7 +250,6 @@ public class Main {
                                              reader.callWidget(LineReader.REDRAW_LINE);
                                              reader.callWidget(LineReader.REDISPLAY);
 
-                                             // Add a dummy candidate to prevent default beep or trailing space
                                              candidates.add(new Candidate(wordBeingCompleted, wordBeingCompleted, null, null, null, null, false));
                                              lastCompletionWord = "";
                                              tabCount = 0;
