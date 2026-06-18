@@ -166,6 +166,20 @@ public class Main {
 
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
+                        String word = line.word();
+                        if (line.wordIndex() > 0) {
+                            File dir = currentDirectory.toFile();
+                            File[] files = dir.listFiles();
+                            if (files != null) {
+                                for (File f : files) {
+                                    if (f.getName().startsWith(word)) {
+                                        candidates.add(new Candidate(f.getName()));
+                                    }
+                                }
+                            }
+                            return;
+                        }
+
                         List<String> commands = new ArrayList<>();
                         commands.add("echo");
                         commands.add("exit");
@@ -191,7 +205,6 @@ public class Main {
                             }
                         }
 
-                        String word = line.word();
                         java.util.Set<String> uniqueMatches = new java.util.TreeSet<>();
                         for (String cmd : commands) {
                             if (cmd.startsWith(word)) {
