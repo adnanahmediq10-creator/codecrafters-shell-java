@@ -22,6 +22,8 @@ public class Main {
 
     private static final java.util.Map<String, String> commandCompletions = new java.util.HashMap<>();
 
+    private static int nextJobNumber = 1;
+
     private static Path findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
 
@@ -514,6 +516,16 @@ public class Main {
                 continue;
             }
 
+            boolean background = false;
+            if (commandParts.get(commandParts.size() - 1).equals("&")) {
+                background = true;
+                commandParts.remove(commandParts.size() - 1);
+            }
+
+            if (commandParts.isEmpty()) {
+                continue;
+            }
+
             PrintStream originalOut = System.out;
             PrintStream originalErr = System.err;
             PrintStream fileOut = null;
@@ -700,7 +712,12 @@ public class Main {
                         }
 
                         Process process = pb.start();
-                        process.waitFor();
+                        if (background) {
+                            System.out.println("[" + nextJobNumber + "] " + process.pid());
+                            nextJobNumber++;
+                        } else {
+                            process.waitFor();
+                        }
 
                     } else {
                         System.out.println(commandName + ": command not found");
