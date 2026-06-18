@@ -24,6 +24,22 @@ public class Main {
 
     private static int nextJobNumber = 1;
 
+    private static class BackgroundJob {
+        final int number;
+        final long pid;
+        final String command;
+        final Process process;
+
+        BackgroundJob(int number, long pid, String command, Process process) {
+            this.number = number;
+            this.pid = pid;
+            this.command = command;
+            this.process = process;
+        }
+    }
+
+    private static final java.util.List<BackgroundJob> backgroundJobs = new java.util.ArrayList<>();
+
     private static Path findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
 
@@ -649,6 +665,16 @@ public class Main {
                 }
 
                 else if (commandName.equals("jobs")) {
+                    int mostRecentIndex = backgroundJobs.size() - 1;
+                    for (int i = 0; i < backgroundJobs.size(); i++) {
+                        BackgroundJob job = backgroundJobs.get(i);
+                        if (!job.process.isAlive()) {
+                            continue;
+                        }
+                        String marker = (i == mostRecentIndex) ? "+" : "-";
+                        String status = String.format("%-24s", "Running");
+                        System.out.println("[" + job.number + "]" + marker + "  " + status + job.command);
+                    }
                 }
 
                 else if (commandName.equals("type")) {
@@ -713,7 +739,14 @@ public class Main {
 
                         Process process = pb.start();
                         if (background) {
-                            System.out.println("[" + nextJobNumber + "] " + process.pid());
+                            int jobNumber = nextJobNumber;
+                            backgroundJobs.add(new BackgroundJob(
+                                    jobNumber,
+                                    process.pid(),
+                                    input.trim(),
+                                    process
+                            ));
+                            System.out.println("[" + jobNumber + "] " + process.pid());
                             nextJobNumber++;
                         } else {
                             process.waitFor();
