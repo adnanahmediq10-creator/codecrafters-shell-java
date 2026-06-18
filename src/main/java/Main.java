@@ -2,8 +2,6 @@ import java.util.Scanner;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.ArrayList;
 
 public class Main {
 
@@ -83,15 +81,14 @@ public class Main {
 
                 if (executable != null) {
 
-                    List<String> command = new ArrayList<>();
+                    ProcessBuilder pb = new ProcessBuilder(parts);
 
-                    command.add(executable.toString());
-
-                    for (int i = 1; i < parts.length; i++) {
-                        command.add(parts[i]);
-                    }
-
-                    ProcessBuilder pb = new ProcessBuilder(command);
+                    pb.environment().put(
+                            "PATH",
+                            executable.getParent().toString()
+                                    + File.pathSeparator
+                                    + System.getenv("PATH")
+                    );
 
                     pb.inheritIO();
 
