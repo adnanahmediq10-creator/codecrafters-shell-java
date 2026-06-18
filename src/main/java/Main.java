@@ -148,24 +148,17 @@ public class Main {
                     private final StringsCompleter delegate = new StringsCompleter("echo", "exit");
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-                        delegate.complete(reader, line, candidates);
-                        boolean hasMatch = false;
+                        List<Candidate> all = new ArrayList<>();
+                        delegate.complete(reader, line, all);
                         String word = line.word();
-                        for (Candidate c : candidates) {
+                        for (Candidate c : all) {
                             if (c.value().startsWith(word)) {
-                                hasMatch = true;
-                                break;
+                                candidates.add(c);
                             }
-                        }
-                        if (!hasMatch) {
-                            reader.getTerminal().writer().write("\u0007");
-                            reader.getTerminal().writer().flush();
                         }
                     }
                 })
                 .build();
-
-        reader.setVariable("bell-style", "none");
 
         try {
             while (true) {
