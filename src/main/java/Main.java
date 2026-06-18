@@ -10,6 +10,10 @@ public class Main {
 
             String input = scanner.nextLine();
 
+            if (input.equals("exit")) {
+                break; // exits the loop and ends the program
+            }
+
             System.out.println(input + ": command not found");
         }
     }
