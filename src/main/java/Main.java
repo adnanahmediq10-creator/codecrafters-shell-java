@@ -40,41 +40,58 @@ public class Main {
     boolean inDoubleQuote = false;
 
     for (int i = 0; i < line.length(); i++) {
-        char ch = line.charAt(i);
+    char ch = line.charAt(i);
 
-        // Backslash escaping (only outside quotes)
-        if (ch == '\\' && !inSingleQuote && !inDoubleQuote) {
+    // Backslashes inside double quotes
+    if (inDoubleQuote && ch == '\\') {
 
-            if (i + 1 < line.length()) {
-                current.append(line.charAt(i + 1));
+        if (i + 1 < line.length()) {
+            char next = line.charAt(i + 1);
+
+            if (next == '"' || next == '\\') {
+                current.append(next);
                 i++;
+                continue;
             }
-
-            continue;
         }
 
-        if (ch == '\'' && !inDoubleQuote) {
-            inSingleQuote = !inSingleQuote;
-            continue;
-        }
-
-        if (ch == '"' && !inSingleQuote) {
-            inDoubleQuote = !inDoubleQuote;
-            continue;
-        }
-
-        if (Character.isWhitespace(ch)
-                && !inSingleQuote
-                && !inDoubleQuote) {
-
-            if (current.length() > 0) {
-                tokens.add(current.toString());
-                current.setLength(0);
-            }
-        } else {
-            current.append(ch);
-        }
+        current.append('\\');
+        continue;
     }
+
+    // Backslashes outside quotes
+    if (ch == '\\' && !inSingleQuote && !inDoubleQuote) {
+
+        if (i + 1 < line.length()) {
+            current.append(line.charAt(i + 1));
+            i++;
+        }
+
+        continue;
+    }
+
+    if (ch == '\'' && !inDoubleQuote) {
+        inSingleQuote = !inSingleQuote;
+        continue;
+    }
+
+    if (ch == '"' && !inSingleQuote) {
+        inDoubleQuote = !inDoubleQuote;
+        continue;
+    }
+
+    if (Character.isWhitespace(ch)
+            && !inSingleQuote
+            && !inDoubleQuote) {
+
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+        }
+    } else {
+        current.append(ch);
+    }
+}
 
     if (current.length() > 0) {
         tokens.add(current.toString());
