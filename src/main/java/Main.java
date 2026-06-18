@@ -168,12 +168,30 @@ public class Main {
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
                         String word = line.word();
                         if (line.wordIndex() > 0) {
-                            File dir = currentDirectory.toFile();
-                            File[] files = dir.listFiles();
-                            if (files != null) {
-                                for (File f : files) {
-                                    if (f.getName().startsWith(word)) {
-                                        candidates.add(new Candidate(f.getName()));
+                            String dirPathStr = "";
+                            String prefix = word;
+                            int lastSlash = word.lastIndexOf('/');
+                            if (lastSlash == -1) {
+                                lastSlash = word.lastIndexOf('\\');
+                            }
+
+                            File searchDir;
+                            if (lastSlash != -1) {
+                                dirPathStr = word.substring(0, lastSlash + 1);
+                                prefix = word.substring(lastSlash + 1);
+                                Path searchPath = currentDirectory.resolve(dirPathStr);
+                                searchDir = searchPath.normalize().toFile();
+                            } else {
+                                searchDir = currentDirectory.toFile();
+                            }
+
+                            if (searchDir.exists() && searchDir.isDirectory()) {
+                                File[] files = searchDir.listFiles();
+                                if (files != null) {
+                                    for (File f : files) {
+                                        if (f.getName().startsWith(prefix)) {
+                                            candidates.add(new Candidate(dirPathStr + f.getName()));
+                                        }
                                     }
                                 }
                             }
