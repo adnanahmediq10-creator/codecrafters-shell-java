@@ -523,7 +523,10 @@ public class Main {
                 }
 
                 else if (commandName.equals("complete")) {
-                    // Do nothing for now
+                    if (commandParts.size() >= 3 && commandParts.get(1).equals("-p")) {
+                        String cmd = commandParts.get(2);
+                        System.out.println("complete: " + cmd + ": no completion specification");
+                    }
                 }
 
                 else if (commandName.equals("type")) {
