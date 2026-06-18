@@ -188,6 +188,11 @@ public class Main {
                                             wordBeingCompleted,
                                             precedingWord
                                         );
+                                        String fullLine = line.line();
+                                        int charCursor = line.cursor();
+                                        int byteCursor = fullLine.substring(0, charCursor).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                                        pb.environment().put("COMP_LINE", fullLine);
+                                        pb.environment().put("COMP_POINT", String.valueOf(byteCursor));
                                         Process p = pb.start();
                                         p.waitFor();
                                         java.io.BufferedReader br = new java.io.BufferedReader(
