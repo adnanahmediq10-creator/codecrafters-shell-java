@@ -148,7 +148,10 @@ public class Main {
                     private final StringsCompleter delegate = new StringsCompleter("echo", "exit");
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-                        System.err.println("DEBUG: complete called with line: '" + line.line() + "'");
+                        System.err.println("DEBUG: line='" + line.line() + "'");
+                        System.err.println("DEBUG: word='" + line.word() + "'");
+                        System.err.println("DEBUG: wordIndex=" + line.wordIndex());
+                        System.err.println("DEBUG: words=" + line.words());
                         delegate.complete(reader, line, candidates);
                         System.err.println("DEBUG: candidates after delegate: " + candidates.size());
                         if (candidates.isEmpty()) {
