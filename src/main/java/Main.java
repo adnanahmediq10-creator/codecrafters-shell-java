@@ -6,6 +6,11 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.jline.reader.LineReader;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.impl.completer.StringsCompleter;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.TerminalBuilder;
 
 public class Main {
 
@@ -124,15 +129,34 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        Scanner scanner = new Scanner(System.in);
+        Terminal terminal = TerminalBuilder.builder()
+                .system(true)
+                .dumb(true)
+                .build();
 
-        while (true) {
+        org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
+        parser.setEscapeChars(new char[0]);
+        parser.setQuoteChars(new char[0]);
 
-            System.out.print("$ ");
+        LineReader reader = LineReaderBuilder.builder()
+                .terminal(terminal)
+                .parser(parser)
+                .completer(new StringsCompleter("echo", "exit"))
+                .build();
 
-            String input = scanner.nextLine();
+        try {
+            while (true) {
 
-            String[] parts = parseCommand(input);
+                String input;
+                try {
+                    input = reader.readLine("$ ");
+                } catch (org.jline.reader.UserInterruptException e) {
+                    continue;
+                } catch (org.jline.reader.EndOfFileException e) {
+                    break;
+                }
+
+                String[] parts = parseCommand(input);
 
             List<String> commandParts = new ArrayList<>();
             File stdoutFile = null;
@@ -349,8 +373,9 @@ public class Main {
                 System.setOut(originalOut);
                 System.setErr(originalErr);
             }
+            }
+        } finally {
+            terminal.close();
         }
-
-        scanner.close();
     }
 }
