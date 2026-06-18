@@ -175,7 +175,19 @@ public class Main {
                                 if (commandCompletions.containsKey(cmd)) {
                                     String scriptPath = commandCompletions.get(cmd);
                                     try {
-                                        ProcessBuilder pb = new ProcessBuilder(scriptPath);
+                                        String wordBeingCompleted = line.word();
+                                        String precedingWord = "";
+                                        int precedingIndex = line.wordIndex() - 1;
+                                        if (precedingIndex >= 0 && precedingIndex < line.words().size()) {
+                                            precedingWord = line.words().get(precedingIndex);
+                                        }
+
+                                        ProcessBuilder pb = new ProcessBuilder(
+                                            scriptPath,
+                                            cmd,
+                                            wordBeingCompleted,
+                                            precedingWord
+                                        );
                                         Process p = pb.start();
                                         p.waitFor();
                                         java.io.BufferedReader br = new java.io.BufferedReader(
