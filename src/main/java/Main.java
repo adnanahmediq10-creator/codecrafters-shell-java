@@ -6,8 +6,11 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.jline.reader.Candidate;
+import org.jline.reader.Completer;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.ParsedLine;
 import org.jline.reader.impl.completer.StringsCompleter;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -141,7 +144,18 @@ public class Main {
         LineReader reader = LineReaderBuilder.builder()
                 .terminal(terminal)
                 .parser(parser)
-                .completer(new StringsCompleter("echo", "exit"))
+                .completer(new Completer() {
+                    private final StringsCompleter delegate = new StringsCompleter("echo", "exit");
+                    @Override
+                    public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
+                        delegate.complete(reader, line, candidates);
+                        if (candidates.isEmpty()) {
+                            System.out.print("\u0007");
+                            System.out.flush();
+                        }
+                    }
+                })
+                .option(LineReader.Option.BEEP_BEFORE_COMPLETION, false)
                 .build();
 
         try {
