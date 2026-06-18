@@ -148,10 +148,15 @@ public class Main {
                     private final StringsCompleter delegate = new StringsCompleter("echo", "exit");
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
+                        System.err.println("DEBUG: complete called with line: '" + line.line() + "'");
                         delegate.complete(reader, line, candidates);
+                        System.err.println("DEBUG: candidates after delegate: " + candidates.size());
                         if (candidates.isEmpty()) {
+                            System.err.println("DEBUG: candidates empty, printing bell");
                             reader.getTerminal().writer().write("\u0007");
                             reader.getTerminal().writer().flush();
+                            System.out.print("\u0007");
+                            System.out.flush();
                         }
                     }
                 })
