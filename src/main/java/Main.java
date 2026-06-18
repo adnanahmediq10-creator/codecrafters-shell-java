@@ -150,8 +150,8 @@ public class Main {
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
                         delegate.complete(reader, line, candidates);
                         if (candidates.isEmpty()) {
-                            System.out.print("\u0007");
-                            System.out.flush();
+                            reader.getTerminal().writer().write("\u0007");
+                            reader.getTerminal().writer().flush();
                         }
                     }
                 })
