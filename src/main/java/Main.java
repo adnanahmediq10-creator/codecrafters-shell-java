@@ -185,20 +185,98 @@ public class Main {
                                 searchDir = currentDirectory.toFile();
                             }
 
+                            java.util.List<File> matchedFiles = new java.util.ArrayList<>();
                             if (searchDir.exists() && searchDir.isDirectory()) {
                                 File[] files = searchDir.listFiles();
                                 if (files != null) {
                                     for (File f : files) {
                                         if (f.getName().startsWith(prefix)) {
-                                            String candidateValue = dirPathStr + f.getName();
-                                            if (f.isDirectory()) {
-                                                candidates.add(new Candidate(candidateValue + "/", f.getName() + "/", null, null, null, null, false));
-                                            } else {
-                                                candidates.add(new Candidate(candidateValue));
-                                            }
+                                            matchedFiles.add(f);
                                         }
                                     }
                                 }
+                            }
+
+                            if (matchedFiles.isEmpty()) {
+                                lastCompletionWord = "";
+                                tabCount = 0;
+                                return;
+                            }
+
+                            if (matchedFiles.size() == 1) {
+                                File f = matchedFiles.get(0);
+                                String candidateValue = dirPathStr + f.getName();
+                                if (f.isDirectory()) {
+                                    candidates.add(new Candidate(candidateValue + "/", f.getName() + "/", null, null, null, null, false));
+                                } else {
+                                    candidates.add(new Candidate(candidateValue));
+                                }
+                                lastCompletionWord = "";
+                                tabCount = 0;
+                                return;
+                            }
+
+                            // Multiple matches!
+                            // Let's compute the LCP of the completed values
+                            java.util.List<String> completedValues = new java.util.ArrayList<>();
+                            for (File f : matchedFiles) {
+                                String val = dirPathStr + f.getName();
+                                if (f.isDirectory()) {
+                                    val += "/";
+                                }
+                                completedValues.add(val);
+                            }
+
+                            String lcp = getLongestCommonPrefix(completedValues);
+                            if (lcp.length() > word.length()) {
+                                // JLine will complete up to LCP
+                                for (File f : matchedFiles) {
+                                    String candidateValue = dirPathStr + f.getName();
+                                    if (f.isDirectory()) {
+                                        candidates.add(new Candidate(candidateValue + "/", f.getName() + "/", null, null, null, null, false));
+                                    } else {
+                                        candidates.add(new Candidate(candidateValue));
+                                    }
+                                }
+                                lastCompletionWord = "";
+                                tabCount = 0;
+                                return;
+                            }
+
+                            // LCP is equal to word length. Trigger double-tab logic!
+                            String currentLine = line.line();
+                            if (currentLine.equals(lastCompletionWord)) {
+                                tabCount++;
+                            } else {
+                                lastCompletionWord = currentLine;
+                                tabCount = 1;
+                            }
+
+                            if (tabCount == 1) {
+                                // Ring the bell by leaving candidates empty
+                                return;
+                            } else if (tabCount >= 2) {
+                                // Sort alphabetically
+                                java.util.Set<String> displayNames = new java.util.TreeSet<>();
+                                for (File f : matchedFiles) {
+                                    String name = f.getName();
+                                    if (f.isDirectory()) {
+                                        name += "/";
+                                    }
+                                    displayNames.add(name);
+                                }
+
+                                reader.getTerminal().writer().println();
+                                reader.getTerminal().writer().print(String.join("  ", displayNames));
+                                reader.getTerminal().writer().println();
+                                reader.getTerminal().writer().flush();
+                                reader.callWidget(LineReader.REDRAW_LINE);
+                                reader.callWidget(LineReader.REDISPLAY);
+
+                                // Add a dummy candidate to prevent default beep or trailing space
+                                candidates.add(new Candidate(word, word, null, null, null, null, false));
+                                lastCompletionWord = "";
+                                tabCount = 0;
                             }
                             return;
                         }
