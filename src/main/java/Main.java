@@ -148,6 +148,22 @@ public class Main {
                     private String lastCompletionWord = "";
                     private int tabCount = 0;
 
+                    private String getLongestCommonPrefix(java.util.Collection<String> strs) {
+                        if (strs == null || strs.isEmpty()) {
+                            return "";
+                        }
+                        String prefix = strs.iterator().next();
+                        for (String s : strs) {
+                            while (s.indexOf(prefix) != 0) {
+                                prefix = prefix.substring(0, prefix.length() - 1);
+                                if (prefix.isEmpty()) {
+                                    return "";
+                                }
+                            }
+                        }
+                        return prefix;
+                    }
+
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
                         List<String> commands = new ArrayList<>();
@@ -197,6 +213,20 @@ public class Main {
                         }
 
                         // Multiple matches!
+                        String lcp = getLongestCommonPrefix(uniqueMatches);
+                        if (lcp.length() > word.length()) {
+                            // We can complete to the longest common prefix!
+                            // JLine will automatically complete the line up to the LCP if we return all matches.
+                            for (String match : uniqueMatches) {
+                                candidates.add(new Candidate(match));
+                            }
+                            lastCompletionWord = "";
+                            tabCount = 0;
+                            return;
+                        }
+
+                        // LCP is equal to word (meaning it's ambiguous and can't be completed further).
+                        // Use double-tab tracking logic!
                         String currentLine = line.line();
                         if (currentLine.equals(lastCompletionWord)) {
                             tabCount++;
