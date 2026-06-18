@@ -20,6 +20,8 @@ public class Main {
     private static Path currentDirectory =
             Path.of(System.getProperty("user.dir")).toAbsolutePath();
 
+    private static final java.util.Map<String, String> commandCompletions = new java.util.HashMap<>();
+
     private static Path findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
 
@@ -525,7 +527,17 @@ public class Main {
                 else if (commandName.equals("complete")) {
                     if (commandParts.size() >= 3 && commandParts.get(1).equals("-p")) {
                         String cmd = commandParts.get(2);
-                        System.out.println("complete: " + cmd + ": no completion specification");
+                        if (commandCompletions.containsKey(cmd)) {
+                            System.out.println("complete -C '" + commandCompletions.get(cmd) + "' " + cmd);
+                        } else {
+                            System.out.println("complete: " + cmd + ": no completion specification");
+                        }
+                    } else if (commandParts.size() >= 4 && commandParts.get(1).equals("-C")) {
+                        String path = commandParts.get(2);
+                        for (int idx = 3; idx < commandParts.size(); idx++) {
+                            String cmd = commandParts.get(idx);
+                            commandCompletions.put(cmd, path);
+                        }
                     }
                 }
 
