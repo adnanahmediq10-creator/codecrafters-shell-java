@@ -628,6 +628,10 @@ public class Main {
                             String cmd = commandParts.get(idx);
                             commandCompletions.put(cmd, path);
                         }
+                    } else if (commandParts.size() >= 3 && commandParts.get(1).equals("-r")) {
+                        for (int idx = 2; idx < commandParts.size(); idx++) {
+                            commandCompletions.remove(commandParts.get(idx));
+                        }
                     }
                 }
 
