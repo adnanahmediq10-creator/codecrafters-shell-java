@@ -148,18 +148,18 @@ public class Main {
                     private final StringsCompleter delegate = new StringsCompleter("echo", "exit");
                     @Override
                     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-                        System.err.println("DEBUG: line='" + line.line() + "'");
-                        System.err.println("DEBUG: word='" + line.word() + "'");
-                        System.err.println("DEBUG: wordIndex=" + line.wordIndex());
-                        System.err.println("DEBUG: words=" + line.words());
                         delegate.complete(reader, line, candidates);
-                        System.err.println("DEBUG: candidates after delegate: " + candidates.size());
-                        if (candidates.isEmpty()) {
-                            System.err.println("DEBUG: candidates empty, printing bell");
+                        boolean hasMatch = false;
+                        String word = line.word();
+                        for (Candidate c : candidates) {
+                            if (c.value().startsWith(word)) {
+                                hasMatch = true;
+                                break;
+                            }
+                        }
+                        if (!hasMatch) {
                             reader.getTerminal().writer().write("\u0007");
                             reader.getTerminal().writer().flush();
-                            System.out.print("\u0007");
-                            System.out.flush();
                         }
                     }
                 })
