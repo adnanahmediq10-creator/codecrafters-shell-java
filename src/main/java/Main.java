@@ -209,7 +209,12 @@ public class Main {
                             // Ring the bell by leaving candidates list empty (so JLine automatically beeps)
                             return;
                         } else if (tabCount >= 2) {
-                            reader.printAbove(String.join("  ", uniqueMatches));
+                            reader.getTerminal().writer().println();
+                            reader.getTerminal().writer().print(String.join("  ", uniqueMatches));
+                            reader.getTerminal().writer().println();
+                            reader.getTerminal().writer().flush();
+                            reader.callWidget(LineReader.REDRAW_LINE);
+                            reader.callWidget(LineReader.REDISPLAY);
                             candidates.add(new Candidate(word, word, null, null, null, null, false)); // Prevent JLine from beeping and appending a space
                             lastCompletionWord = "";
                             tabCount = 0;
