@@ -287,6 +287,7 @@ public class Main {
                         commands.add("pwd");
                         commands.add("cd");
                         commands.add("type");
+                        commands.add("complete");
 
                         String pathEnv = System.getenv("PATH");
                         if (pathEnv != null) {
@@ -521,6 +522,10 @@ public class Main {
                     System.out.println(output);
                 }
 
+                else if (commandName.equals("complete")) {
+                    // Do nothing for now
+                }
+
                 else if (commandName.equals("type")) {
 
                     if (commandParts.size() < 2) {
@@ -533,7 +538,8 @@ public class Main {
                             || command.equals("exit")
                             || command.equals("type")
                             || command.equals("pwd")
-                            || command.equals("cd")) {
+                            || command.equals("cd")
+                            || command.equals("complete")) {
 
                         System.out.println(command + " is a shell builtin");
                     } else {
