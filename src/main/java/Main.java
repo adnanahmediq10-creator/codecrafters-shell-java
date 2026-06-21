@@ -767,55 +767,15 @@ public class Main {
 
                     if ((leftIsBuiltin || leftExecutable != null) && (rightIsBuiltin || rightExecutable != null)) {
                         try {
-                            String pipeOutput = null;
-                            
-                            // Execute left command
-                            if (leftIsBuiltin) {
-                                pipeOutput = executeBuiltin(commandParts, System.out, System.err);
-                            } else {
+                            // If both are external commands, use ProcessBuilder.startPipeline() for streaming
+                            if (!leftIsBuiltin && !rightIsBuiltin) {
                                 ProcessBuilder pb1 = new ProcessBuilder(commandParts);
                                 pb1.directory(currentDirectory.toFile());
-                                pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-                                Process process1 = pb1.start();
                                 
-                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                                try (java.io.InputStream in1 = process1.getInputStream()) {
-                                    byte[] buffer = new byte[4096];
-                                    int bytesRead;
-                                    while ((bytesRead = in1.read(buffer)) != -1) {
-                                        baos.write(buffer, 0, bytesRead);
-                                    }
-                                }
-                                process1.waitFor();
-                                pipeOutput = baos.toString();
-                            }
-                            
-                            // Execute right command with left's output as input
-                            if (rightIsBuiltin) {
-                                // For builtins on the right, just execute them
-                                // They read from their arguments, not from stdin
-                                PrintStream pipeOriginalOut = System.out;
-                                PrintStream pipeOriginalErr = System.err;
-                                
-                                String builtinOutput = executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
-                                
-                                if (stdoutFile != null) {
-                                    File parent = stdoutFile.getParentFile();
-                                    if (parent != null) {
-                                        parent.mkdirs();
-                                    }
-                                    boolean append = stdoutOp.endsWith(">>");
-                                    FileOutputStream fos = new FileOutputStream(stdoutFile, append);
-                                    fos.write(builtinOutput.getBytes());
-                                    fos.close();
-                                } else {
-                                    System.out.print(builtinOutput);
-                                }
-                            } else {
                                 ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
                                 pb2.directory(currentDirectory.toFile());
-                                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                
+                                // Handle output redirection
                                 if (stdoutFile != null) {
                                     if (stdoutOp.endsWith(">>")) {
                                         pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
@@ -826,15 +786,88 @@ public class Main {
                                     pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                                 }
                                 
-                                Process process2 = pb2.start();
+                                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
                                 
-                                // Write pipe output to process2's stdin
-                                try (java.io.OutputStream out2 = process2.getOutputStream()) {
-                                    out2.write(pipeOutput.getBytes());
-                                    out2.flush();
+                                // Start pipeline
+                                List<Process> processes = ProcessBuilder.startPipeline(
+                                    java.util.Arrays.asList(pb1, pb2)
+                                );
+                                
+                                // Wait for all processes to complete
+                                for (Process p : processes) {
+                                    p.waitFor();
+                                }
+                            } else {
+                                // At least one is a builtin, use buffering approach
+                                String pipeOutput = null;
+                                
+                                // Execute left command
+                                if (leftIsBuiltin) {
+                                    pipeOutput = executeBuiltin(commandParts, System.out, System.err);
+                                } else {
+                                    ProcessBuilder pb1 = new ProcessBuilder(commandParts);
+                                    pb1.directory(currentDirectory.toFile());
+                                    pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                                    pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                    Process process1 = pb1.start();
+                                    
+                                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                    try (java.io.InputStream in1 = process1.getInputStream()) {
+                                        byte[] buffer = new byte[4096];
+                                        int bytesRead;
+                                        while ((bytesRead = in1.read(buffer)) != -1) {
+                                            baos.write(buffer, 0, bytesRead);
+                                        }
+                                    }
+                                    process1.waitFor();
+                                    pipeOutput = baos.toString();
                                 }
                                 
-                                process2.waitFor();
+                                // Execute right command with left's output as input
+                                if (rightIsBuiltin) {
+                                    // For builtins on the right, just execute them
+                                    // They read from their arguments, not from stdin
+                                    PrintStream pipeOriginalOut = System.out;
+                                    PrintStream pipeOriginalErr = System.err;
+                                    
+                                    String builtinOutput = executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
+                                    
+                                    if (stdoutFile != null) {
+                                        File parent = stdoutFile.getParentFile();
+                                        if (parent != null) {
+                                            parent.mkdirs();
+                                        }
+                                        boolean append = stdoutOp.endsWith(">>");
+                                        FileOutputStream fos = new FileOutputStream(stdoutFile, append);
+                                        fos.write(builtinOutput.getBytes());
+                                        fos.close();
+                                    } else {
+                                        System.out.print(builtinOutput);
+                                    }
+                                } else {
+                                    ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
+                                    pb2.directory(currentDirectory.toFile());
+                                    pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                    if (stdoutFile != null) {
+                                        if (stdoutOp.endsWith(">>")) {
+                                            pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                                        } else {
+                                            pb2.redirectOutput(ProcessBuilder.Redirect.to(stdoutFile));
+                                        }
+                                    } else {
+                                        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                    }
+                                    
+                                    Process process2 = pb2.start();
+                                    
+                                    // Write pipe output to process2's stdin
+                                    try (java.io.OutputStream out2 = process2.getOutputStream()) {
+                                        out2.write(pipeOutput.getBytes());
+                                        out2.flush();
+                                    }
+                                    
+                                    process2.waitFor();
+                                }
                             }
                         } catch (Exception e) {
                             System.err.println("Error executing pipeline: " + e.getMessage());
