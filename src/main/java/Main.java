@@ -775,30 +775,43 @@ public class Main {
                         continue;
                     }
 
-                    // Check if all stages are external commands
-                    boolean allExternal = true;
-                    List<Path> executables = new ArrayList<>();
+                    // Check if all stages have valid commands
+                    boolean allValid = true;
+                    List<Boolean> stageIsBuiltin = new ArrayList<>();
                     
                     for (List<String> stage : pipelineStages) {
                         if (stage.isEmpty()) {
-                            allExternal = false;
+                            allValid = false;
                             break;
                         }
                         String cmd = stage.get(0);
-                        if (isBuiltin(cmd)) {
-                            allExternal = false;
-                            break;
+                        boolean isBuiltinCmd = isBuiltin(cmd);
+                        stageIsBuiltin.add(isBuiltinCmd);
+                        
+                        if (!isBuiltinCmd) {
+                            Path exe = findExecutable(cmd);
+                            if (exe == null) {
+                                System.out.println(cmd + ": command not found");
+                                allValid = false;
+                                break;
+                            }
                         }
-                        Path exe = findExecutable(cmd);
-                        if (exe == null) {
-                            System.out.println(cmd + ": command not found");
-                            allExternal = false;
-                            break;
-                        }
-                        executables.add(exe);
                     }
 
-                    if (allExternal && executables.size() == pipelineStages.size()) {
+                    if (!allValid) {
+                        continue;
+                    }
+                    
+                    // Check if all stages are external commands
+                    boolean allExternal = true;
+                    for (Boolean isBuiltin : stageIsBuiltin) {
+                        if (isBuiltin) {
+                            allExternal = false;
+                            break;
+                        }
+                    }
+
+                    if (allExternal) {
                         // Use ProcessBuilder.startPipeline() for streaming
                         try {
                             List<ProcessBuilder> builders = new ArrayList<>();
@@ -835,15 +848,14 @@ public class Main {
                         } catch (Exception e) {
                             System.err.println("Error executing pipeline: " + e.getMessage());
                         }
-                    } else if (executables.size() == pipelineStages.size()) {
+                    } else {
                         // At least one is a builtin, use buffering approach
                         try {
                             String pipeOutput = null;
                             
                             for (int i = 0; i < pipelineStages.size(); i++) {
                                 List<String> stage = pipelineStages.get(i);
-                                String cmd = stage.get(0);
-                                boolean isBuiltinCmd = isBuiltin(cmd);
+                                boolean isBuiltinCmd = stageIsBuiltin.get(i);
                                 
                                 if (isBuiltinCmd) {
                                     // Execute builtin and capture output
