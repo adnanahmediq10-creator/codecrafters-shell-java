@@ -750,7 +750,108 @@ public class Main {
             try {
                 String commandName = commandParts.get(0);
 
-                if (commandName.equals("exit")) {
+                if (hasPipe) {
+                    // Handle pipeline FIRST - before checking for builtins
+                    if (rightCommandParts.isEmpty()) {
+                        System.out.println("syntax error near unexpected token `|'");
+                        continue;
+                    }
+
+                    String leftCmd = commandParts.get(0);
+                    String rightCmd = rightCommandParts.get(0);
+                    boolean leftIsBuiltin = isBuiltin(leftCmd);
+                    boolean rightIsBuiltin = isBuiltin(rightCmd);
+                    
+                    Path leftExecutable = leftIsBuiltin ? null : findExecutable(leftCmd);
+                    Path rightExecutable = rightIsBuiltin ? null : findExecutable(rightCmd);
+
+                    if ((leftIsBuiltin || leftExecutable != null) && (rightIsBuiltin || rightExecutable != null)) {
+                        try {
+                            String pipeOutput = null;
+                            
+                            // Execute left command
+                            if (leftIsBuiltin) {
+                                pipeOutput = executeBuiltin(commandParts, System.out, System.err);
+                            } else {
+                                ProcessBuilder pb1 = new ProcessBuilder(commandParts);
+                                pb1.directory(currentDirectory.toFile());
+                                pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                Process process1 = pb1.start();
+                                
+                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                try (java.io.InputStream in1 = process1.getInputStream()) {
+                                    byte[] buffer = new byte[4096];
+                                    int bytesRead;
+                                    while ((bytesRead = in1.read(buffer)) != -1) {
+                                        baos.write(buffer, 0, bytesRead);
+                                    }
+                                }
+                                process1.waitFor();
+                                pipeOutput = baos.toString();
+                            }
+                            
+                            // Execute right command with left's output as input
+                            if (rightIsBuiltin) {
+                                // For builtins on the right, just execute them
+                                // They read from their arguments, not from stdin
+                                PrintStream pipeOriginalOut = System.out;
+                                PrintStream pipeOriginalErr = System.err;
+                                
+                                if (stdoutFile != null) {
+                                    File parent = stdoutFile.getParentFile();
+                                    if (parent != null) {
+                                        parent.mkdirs();
+                                    }
+                                    boolean append = stdoutOp.endsWith(">>");
+                                    PrintStream pipeFileOut = new PrintStream(new FileOutputStream(stdoutFile, append));
+                                    System.setOut(pipeFileOut);
+                                    try {
+                                        executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
+                                    } finally {
+                                        System.setOut(pipeOriginalOut);
+                                        pipeFileOut.close();
+                                    }
+                                } else {
+                                    executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
+                                }
+                            } else {
+                                ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
+                                pb2.directory(currentDirectory.toFile());
+                                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                if (stdoutFile != null) {
+                                    if (stdoutOp.endsWith(">>")) {
+                                        pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                                    } else {
+                                        pb2.redirectOutput(ProcessBuilder.Redirect.to(stdoutFile));
+                                    }
+                                } else {
+                                    pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                }
+                                
+                                Process process2 = pb2.start();
+                                
+                                // Write pipe output to process2's stdin
+                                try (java.io.OutputStream out2 = process2.getOutputStream()) {
+                                    out2.write(pipeOutput.getBytes());
+                                    out2.flush();
+                                }
+                                
+                                process2.waitFor();
+                            }
+                        } catch (Exception e) {
+                            System.err.println("Error executing pipeline: " + e.getMessage());
+                        }
+                    } else {
+                        if (!(leftIsBuiltin || leftExecutable != null)) {
+                            System.out.println(leftCmd + ": command not found");
+                        } else {
+                            System.out.println(rightCmd + ": command not found");
+                        }
+                    }
+                }
+
+                else if (commandName.equals("exit")) {
                     break;
                 }
 
@@ -920,107 +1021,6 @@ public class Main {
                         }
                     }
                 }
-
-                else if (hasPipe) {
-                    // Handle pipeline
-                    if (rightCommandParts.isEmpty()) {
-                        System.out.println("syntax error near unexpected token `|'");
-                        continue;
-                    }
-
-                    String leftCmd = commandParts.get(0);
-                    String rightCmd = rightCommandParts.get(0);
-                    boolean leftIsBuiltin = isBuiltin(leftCmd);
-                    boolean rightIsBuiltin = isBuiltin(rightCmd);
-                    
-                    Path leftExecutable = leftIsBuiltin ? null : findExecutable(leftCmd);
-                    Path rightExecutable = rightIsBuiltin ? null : findExecutable(rightCmd);
-
-                    if ((leftIsBuiltin || leftExecutable != null) && (rightIsBuiltin || rightExecutable != null)) {
-                        try {
-                            String pipeOutput = null;
-                            
-                            // Execute left command
-                            if (leftIsBuiltin) {
-                                pipeOutput = executeBuiltin(commandParts, System.out, System.err);
-                            } else {
-                                ProcessBuilder pb1 = new ProcessBuilder(commandParts);
-                                pb1.directory(currentDirectory.toFile());
-                                pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-                                Process process1 = pb1.start();
-                                
-                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                                try (java.io.InputStream in1 = process1.getInputStream()) {
-                                    byte[] buffer = new byte[4096];
-                                    int bytesRead;
-                                    while ((bytesRead = in1.read(buffer)) != -1) {
-                                        baos.write(buffer, 0, bytesRead);
-                                    }
-                                }
-                                process1.waitFor();
-                                pipeOutput = baos.toString();
-                            }
-                            
-                            // Execute right command with left's output as input
-                            if (rightIsBuiltin) {
-                                // For builtins on the right, just execute them
-                                // They read from their arguments, not from stdin
-                                PrintStream pipeOriginalOut = System.out;
-                                PrintStream pipeOriginalErr = System.err;
-                                
-                                if (stdoutFile != null) {
-                                    File parent = stdoutFile.getParentFile();
-                                    if (parent != null) {
-                                        parent.mkdirs();
-                                    }
-                                    boolean append = stdoutOp.endsWith(">>");
-                                    PrintStream pipeFileOut = new PrintStream(new FileOutputStream(stdoutFile, append));
-                                    System.setOut(pipeFileOut);
-                                    try {
-                                        executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
-                                    } finally {
-                                        System.setOut(pipeOriginalOut);
-                                        pipeFileOut.close();
-                                    }
-                                } else {
-                                    executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
-                                }
-                            } else {
-                                ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
-                                pb2.directory(currentDirectory.toFile());
-                                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-                                if (stdoutFile != null) {
-                                    if (stdoutOp.endsWith(">>")) {
-                                        pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
-                                    } else {
-                                        pb2.redirectOutput(ProcessBuilder.Redirect.to(stdoutFile));
-                                    }
-                                } else {
-                                    pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                                }
-                                
-                                Process process2 = pb2.start();
-                                
-                                // Write pipe output to process2's stdin
-                                try (java.io.OutputStream out2 = process2.getOutputStream()) {
-                                    out2.write(pipeOutput.getBytes());
-                                    out2.flush();
-                                }
-                                
-                                process2.waitFor();
-                            }
-                        } catch (Exception e) {
-                            System.err.println("Error executing pipeline: " + e.getMessage());
-                        }
-                    } else {
-                        if (!(leftIsBuiltin || leftExecutable != null)) {
-                            System.out.println(leftCmd + ": command not found");
-                        } else {
-                            System.out.println(rightCmd + ": command not found");
-                        }
-                    }
-                } else {
 
                     Path executable = findExecutable(commandName);
 
