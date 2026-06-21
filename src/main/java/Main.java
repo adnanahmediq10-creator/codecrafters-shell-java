@@ -677,10 +677,13 @@ public class Main {
                         }
                     }
                     
-                    // Combine lists to determine markers (most recent = highest job number)
+                    // Combine lists in order of job numbers
                     List<BackgroundJob> allJobs = new ArrayList<>();
                     allJobs.addAll(aliveJobs);
                     allJobs.addAll(finishedJobs);
+                    
+                    // Sort by job number to ensure correct display order
+                    allJobs.sort((a, b) -> Integer.compare(a.number, b.number));
                     
                     if (!allJobs.isEmpty()) {
                         // Find highest and second-highest job numbers
