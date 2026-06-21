@@ -22,8 +22,6 @@ public class Main {
 
     private static final java.util.Map<String, String> commandCompletions = new java.util.HashMap<>();
 
-    private static int nextJobNumber = 1;
-
     private static class BackgroundJob {
         final int number;
         final long pid;
@@ -59,6 +57,19 @@ public class Main {
         }
 
         return null;
+    }
+
+    private static int getNextJobNumber() {
+        if (backgroundJobs.isEmpty()) {
+            return 1;
+        }
+        int maxJobNum = 0;
+        for (BackgroundJob job : backgroundJobs) {
+            if (job.number > maxJobNum) {
+                maxJobNum = job.number;
+            }
+        }
+        return maxJobNum + 1;
     }
 
     private static void reapAndDisplayCompletedJobs() {
@@ -846,7 +857,7 @@ public class Main {
 
                         Process process = pb.start();
                         if (background) {
-                            int jobNumber = nextJobNumber;
+                            int jobNumber = getNextJobNumber();
                             backgroundJobs.add(new BackgroundJob(
                                     jobNumber,
                                     process.pid(),
@@ -854,7 +865,6 @@ public class Main {
                                     process
                             ));
                             System.out.println("[" + jobNumber + "] " + process.pid());
-                            nextJobNumber++;
                         } else {
                             process.waitFor();
                         }
