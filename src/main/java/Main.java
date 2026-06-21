@@ -665,31 +665,54 @@ public class Main {
                 }
 
                 else if (commandName.equals("jobs")) {
-                    // Get all alive jobs in order
+                    // Separate jobs into alive and finished
                     List<BackgroundJob> aliveJobs = new ArrayList<>();
+                    List<BackgroundJob> finishedJobs = new ArrayList<>();
+                    
                     for (BackgroundJob job : backgroundJobs) {
                         if (job.process.isAlive()) {
                             aliveJobs.add(job);
+                        } else {
+                            finishedJobs.add(job);
                         }
                     }
                     
-                    // Print each alive job with appropriate marker
-                    for (int i = 0; i < aliveJobs.size(); i++) {
-                        BackgroundJob job = aliveJobs.get(i);
+                    // Combine lists to determine markers (most recent = highest job number)
+                    List<BackgroundJob> allJobs = new ArrayList<>();
+                    allJobs.addAll(aliveJobs);
+                    allJobs.addAll(finishedJobs);
+                    
+                    // Print each job with appropriate marker
+                    for (int i = 0; i < allJobs.size(); i++) {
+                        BackgroundJob job = allJobs.get(i);
                         char marker = ' ';
                         
                         // Most recent job (last in the list) gets '+'
-                        if (i == aliveJobs.size() - 1) {
+                        if (i == allJobs.size() - 1) {
                             marker = '+';
                         }
                         // Second most recent job gets '-'
-                        else if (i == aliveJobs.size() - 2) {
+                        else if (i == allJobs.size() - 2) {
                             marker = '-';
                         }
                         
-                        String status = String.format("%-24s", "Running");
-                        System.out.println("[" + job.number + "]" + marker + "  " + status + job.command);
+                        String status;
+                        String command = job.command;
+                        if (job.process.isAlive()) {
+                            status = String.format("%-24s", "Running");
+                        } else {
+                            status = String.format("%-24s", "Done");
+                            // Remove trailing '&' from command for finished jobs
+                            if (command.endsWith(" &")) {
+                                command = command.substring(0, command.length() - 2);
+                            }
+                        }
+                        
+                        System.out.println("[" + job.number + "]" + marker + "  " + status + command);
                     }
+                    
+                    // Remove finished jobs from the list
+                    backgroundJobs.removeAll(finishedJobs);
                 }
 
                 else if (commandName.equals("type")) {
