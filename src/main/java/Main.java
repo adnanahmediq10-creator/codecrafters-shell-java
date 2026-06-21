@@ -682,33 +682,44 @@ public class Main {
                     allJobs.addAll(aliveJobs);
                     allJobs.addAll(finishedJobs);
                     
-                    // Print each job with appropriate marker
-                    for (int i = 0; i < allJobs.size(); i++) {
-                        BackgroundJob job = allJobs.get(i);
-                        char marker = ' ';
+                    if (!allJobs.isEmpty()) {
+                        // Find highest and second-highest job numbers
+                        int highestJobNum = -1;
+                        int secondHighestJobNum = -1;
                         
-                        // Most recent job (last in the list) gets '+'
-                        if (i == allJobs.size() - 1) {
-                            marker = '+';
-                        }
-                        // Second most recent job gets '-'
-                        else if (i == allJobs.size() - 2) {
-                            marker = '-';
-                        }
-                        
-                        String status;
-                        String command = job.command;
-                        if (job.process.isAlive()) {
-                            status = String.format("%-24s", "Running");
-                        } else {
-                            status = String.format("%-24s", "Done");
-                            // Remove trailing '&' from command for finished jobs
-                            if (command.endsWith(" &")) {
-                                command = command.substring(0, command.length() - 2);
+                        for (BackgroundJob job : allJobs) {
+                            if (job.number > highestJobNum) {
+                                secondHighestJobNum = highestJobNum;
+                                highestJobNum = job.number;
+                            } else if (job.number > secondHighestJobNum) {
+                                secondHighestJobNum = job.number;
                             }
                         }
                         
-                        System.out.println("[" + job.number + "]" + marker + "  " + status + command);
+                        // Print each job with appropriate marker
+                        for (BackgroundJob job : allJobs) {
+                            char marker = ' ';
+                            
+                            if (job.number == highestJobNum) {
+                                marker = '+';
+                            } else if (job.number == secondHighestJobNum) {
+                                marker = '-';
+                            }
+                            
+                            String status;
+                            String command = job.command;
+                            if (job.process.isAlive()) {
+                                status = String.format("%-24s", "Running");
+                            } else {
+                                status = String.format("%-24s", "Done");
+                                // Remove trailing '&' from command for finished jobs
+                                if (command.endsWith(" &")) {
+                                    command = command.substring(0, command.length() - 2);
+                                }
+                            }
+                            
+                            System.out.println("[" + job.number + "]" + marker + "  " + status + command);
+                        }
                     }
                     
                     // Remove finished jobs from the list
