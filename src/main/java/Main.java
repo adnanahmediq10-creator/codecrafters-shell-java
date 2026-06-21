@@ -798,22 +798,19 @@ public class Main {
                                 PrintStream pipeOriginalOut = System.out;
                                 PrintStream pipeOriginalErr = System.err;
                                 
+                                String builtinOutput = executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
+                                
                                 if (stdoutFile != null) {
                                     File parent = stdoutFile.getParentFile();
                                     if (parent != null) {
                                         parent.mkdirs();
                                     }
                                     boolean append = stdoutOp.endsWith(">>");
-                                    PrintStream pipeFileOut = new PrintStream(new FileOutputStream(stdoutFile, append));
-                                    System.setOut(pipeFileOut);
-                                    try {
-                                        executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
-                                    } finally {
-                                        System.setOut(pipeOriginalOut);
-                                        pipeFileOut.close();
-                                    }
+                                    FileOutputStream fos = new FileOutputStream(stdoutFile, append);
+                                    fos.write(builtinOutput.getBytes());
+                                    fos.close();
                                 } else {
-                                    executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
+                                    System.out.print(builtinOutput);
                                 }
                             } else {
                                 ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
