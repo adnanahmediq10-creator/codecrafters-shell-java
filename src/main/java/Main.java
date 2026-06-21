@@ -173,6 +173,16 @@ public class Main {
         continue;
     }
 
+    if (ch == '|' && !inSingleQuote && !inDoubleQuote) {
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+        }
+        tokens.add("|");
+        continue;
+    }
+    }
+
     if (ch == '>' && !inSingleQuote && !inDoubleQuote) {
         String opPrefix = "";
         String curStr = current.toString();
@@ -565,7 +575,20 @@ public class Main {
             File stderrFile = null;
             String stderrOp = null;
 
+            int pipeIndex = -1;
             for (int i = 0; i < parts.length; i++) {
+                if (parts[i].equals("|")) {
+                    pipeIndex = i;
+                    break;
+                }
+            }
+
+            List<String> leftCommandParts = new ArrayList<>();
+            List<String> rightCommandParts = new ArrayList<>();
+
+            int endIndex = (pipeIndex >= 0) ? pipeIndex : parts.length;
+
+            for (int i = 0; i < endIndex; i++) {
                 String token = parts[i];
                 if (token.equals(">") || token.equals("1>") || token.equals(">>") || token.equals("1>>")) {
                     if (i + 1 < parts.length) {
@@ -590,9 +613,18 @@ public class Main {
                         i++;
                     }
                 } else {
-                    commandParts.add(token);
+                    leftCommandParts.add(token);
                 }
             }
+
+            if (pipeIndex >= 0) {
+                for (int i = pipeIndex + 1; i < parts.length; i++) {
+                    rightCommandParts.add(parts[i]);
+                }
+            }
+
+            List<String> commandParts = leftCommandParts;
+            boolean hasPipe = (pipeIndex >= 0);
 
             if (commandParts.isEmpty()) {
                 continue;
@@ -824,7 +856,74 @@ public class Main {
                     }
                 }
 
-                else {
+                else if (hasPipe) {
+                    // Handle pipeline
+                    if (rightCommandParts.isEmpty()) {
+                        System.out.println("syntax error near unexpected token `|'");
+                        continue;
+                    }
+
+                    Path leftExecutable = findExecutable(commandParts.get(0));
+                    Path rightExecutable = findExecutable(rightCommandParts.get(0));
+
+                    if (leftExecutable != null && rightExecutable != null) {
+                        try {
+                            ProcessBuilder pb1 = new ProcessBuilder(commandParts);
+                            pb1.directory(currentDirectory.toFile());
+                            pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                            pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                            ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
+                            pb2.directory(currentDirectory.toFile());
+                            pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            if (stdoutFile != null) {
+                                if (stdoutOp.endsWith(">>")) {
+                                    pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                                } else {
+                                    pb2.redirectOutput(ProcessBuilder.Redirect.to(stdoutFile));
+                                }
+                            } else {
+                                pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+
+                            Process process1 = pb1.start();
+                            Process process2 = pb2.start();
+
+                            // Connect stdout of process1 to stdin of process2
+                            try (java.io.InputStream in1 = process1.getInputStream();
+                                 java.io.OutputStream out2 = process2.getOutputStream()) {
+                                byte[] buffer = new byte[4096];
+                                int bytesRead;
+                                while ((bytesRead = in1.read(buffer)) != -1) {
+                                    out2.write(buffer, 0, bytesRead);
+                                    out2.flush();
+                                }
+                            }
+
+                            if (background) {
+                                int jobNumber = getNextJobNumber();
+                                backgroundJobs.add(new BackgroundJob(
+                                        jobNumber,
+                                        process2.pid(),
+                                        input.trim(),
+                                        process2
+                                ));
+                                System.out.println("[" + jobNumber + "] " + process2.pid());
+                            } else {
+                                process1.waitFor();
+                                process2.waitFor();
+                            }
+                        } catch (Exception e) {
+                            System.err.println("Error executing pipeline: " + e.getMessage());
+                        }
+                    } else {
+                        if (leftExecutable == null) {
+                            System.out.println(commandParts.get(0) + ": command not found");
+                        } else {
+                            System.out.println(rightCommandParts.get(0) + ": command not found");
+                        }
+                    }
+                } else {
 
                     Path executable = findExecutable(commandName);
 
