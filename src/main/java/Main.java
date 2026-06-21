@@ -61,6 +61,58 @@ public class Main {
         return null;
     }
 
+    private static void reapAndDisplayCompletedJobs() {
+        // Find completed jobs
+        List<BackgroundJob> completedJobs = new ArrayList<>();
+        for (BackgroundJob job : backgroundJobs) {
+            if (!job.process.isAlive()) {
+                completedJobs.add(job);
+            }
+        }
+        
+        if (completedJobs.isEmpty()) {
+            return;
+        }
+        
+        // Sort by job number
+        completedJobs.sort((a, b) -> Integer.compare(a.number, b.number));
+        
+        // Find highest and second-highest job numbers among ALL current jobs
+        int highestJobNum = -1;
+        int secondHighestJobNum = -1;
+        
+        for (BackgroundJob job : backgroundJobs) {
+            if (job.number > highestJobNum) {
+                secondHighestJobNum = highestJobNum;
+                highestJobNum = job.number;
+            } else if (job.number > secondHighestJobNum) {
+                secondHighestJobNum = job.number;
+            }
+        }
+        
+        // Display completed jobs
+        for (BackgroundJob job : completedJobs) {
+            char marker = ' ';
+            
+            if (job.number == highestJobNum) {
+                marker = '+';
+            } else if (job.number == secondHighestJobNum) {
+                marker = '-';
+            }
+            
+            String status = String.format("%-24s", "Done");
+            String command = job.command;
+            if (command.endsWith(" &")) {
+                command = command.substring(0, command.length() - 2);
+            }
+            
+            System.out.println("[" + job.number + "]" + marker + "  " + status + command);
+        }
+        
+        // Remove completed jobs
+        backgroundJobs.removeAll(completedJobs);
+    }
+
     private static String[] parseCommand(String line) {
     List<String> tokens = new ArrayList<>();
 
@@ -482,6 +534,9 @@ public class Main {
         try {
             while (true) {
 
+                // Reap completed jobs before showing prompt
+                reapAndDisplayCompletedJobs();
+
                 String input;
                 try {
                     input = reader.readLine("$ ");
@@ -665,32 +720,21 @@ public class Main {
                 }
 
                 else if (commandName.equals("jobs")) {
-                    // Separate jobs into alive and finished
-                    List<BackgroundJob> aliveJobs = new ArrayList<>();
-                    List<BackgroundJob> finishedJobs = new ArrayList<>();
+                    // Reap and display completed jobs first
+                    reapAndDisplayCompletedJobs();
                     
-                    for (BackgroundJob job : backgroundJobs) {
-                        if (job.process.isAlive()) {
-                            aliveJobs.add(job);
-                        } else {
-                            finishedJobs.add(job);
-                        }
-                    }
+                    // Get all remaining alive jobs
+                    List<BackgroundJob> aliveJobs = new ArrayList<>(backgroundJobs);
                     
-                    // Combine lists in order of job numbers
-                    List<BackgroundJob> allJobs = new ArrayList<>();
-                    allJobs.addAll(aliveJobs);
-                    allJobs.addAll(finishedJobs);
+                    // Sort by job number
+                    aliveJobs.sort((a, b) -> Integer.compare(a.number, b.number));
                     
-                    // Sort by job number to ensure correct display order
-                    allJobs.sort((a, b) -> Integer.compare(a.number, b.number));
-                    
-                    if (!allJobs.isEmpty()) {
+                    if (!aliveJobs.isEmpty()) {
                         // Find highest and second-highest job numbers
                         int highestJobNum = -1;
                         int secondHighestJobNum = -1;
                         
-                        for (BackgroundJob job : allJobs) {
+                        for (BackgroundJob job : aliveJobs) {
                             if (job.number > highestJobNum) {
                                 secondHighestJobNum = highestJobNum;
                                 highestJobNum = job.number;
@@ -700,7 +744,7 @@ public class Main {
                         }
                         
                         // Print each job with appropriate marker
-                        for (BackgroundJob job : allJobs) {
+                        for (BackgroundJob job : aliveJobs) {
                             char marker = ' ';
                             
                             if (job.number == highestJobNum) {
@@ -709,24 +753,10 @@ public class Main {
                                 marker = '-';
                             }
                             
-                            String status;
-                            String command = job.command;
-                            if (job.process.isAlive()) {
-                                status = String.format("%-24s", "Running");
-                            } else {
-                                status = String.format("%-24s", "Done");
-                                // Remove trailing '&' from command for finished jobs
-                                if (command.endsWith(" &")) {
-                                    command = command.substring(0, command.length() - 2);
-                                }
-                            }
-                            
-                            System.out.println("[" + job.number + "]" + marker + "  " + status + command);
+                            String status = String.format("%-24s", "Running");
+                            System.out.println("[" + job.number + "]" + marker + "  " + status + job.command);
                         }
                     }
-                    
-                    // Remove finished jobs from the list
-                    backgroundJobs.removeAll(finishedJobs);
                 }
 
                 else if (commandName.equals("type")) {
