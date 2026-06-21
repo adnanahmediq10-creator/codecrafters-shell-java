@@ -181,7 +181,6 @@ public class Main {
         tokens.add("|");
         continue;
     }
-    }
 
     if (ch == '>' && !inSingleQuote && !inDoubleQuote) {
         String opPrefix = "";
