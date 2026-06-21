@@ -72,6 +72,72 @@ public class Main {
         return maxJobNum + 1;
     }
 
+    private static boolean isBuiltin(String command) {
+        return command.equals("echo")
+                || command.equals("exit")
+                || command.equals("type")
+                || command.equals("pwd")
+                || command.equals("cd")
+                || command.equals("complete")
+                || command.equals("jobs");
+    }
+
+    private static String executeBuiltin(List<String> commandParts, PrintStream originalOut, PrintStream originalErr) throws Exception {
+        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+        PrintStream capturedOut = new PrintStream(baos);
+        PrintStream previousOut = System.out;
+        PrintStream previousErr = System.err;
+        
+        try {
+            System.setOut(capturedOut);
+            System.setErr(capturedOut);
+            
+            String commandName = commandParts.get(0);
+            
+            if (commandName.equals("echo")) {
+                StringBuilder output = new StringBuilder();
+                for (int i = 1; i < commandParts.size(); i++) {
+                    if (i > 1) {
+                        output.append(" ");
+                    }
+                    output.append(commandParts.get(i));
+                }
+                System.out.println(output);
+            } else if (commandName.equals("pwd")) {
+                System.out.println(currentDirectory);
+            } else if (commandName.equals("type")) {
+                if (commandParts.size() < 2) {
+                    System.out.println("type: usage: type [-a] name [name ...]");
+                } else {
+                    String command = commandParts.get(1);
+                    if (command.equals("echo")
+                            || command.equals("exit")
+                            || command.equals("type")
+                            || command.equals("pwd")
+                            || command.equals("cd")
+                            || command.equals("complete")
+                            || command.equals("jobs")) {
+                        System.out.println(command + " is a shell builtin");
+                    } else {
+                        Path executable = findExecutable(command);
+                        if (executable != null) {
+                            System.out.println(command + " is " + executable);
+                        } else {
+                            System.out.println(command + ": not found");
+                        }
+                    }
+                }
+            }
+            
+            capturedOut.flush();
+            return baos.toString();
+        } finally {
+            System.setOut(previousOut);
+            System.setErr(previousErr);
+            capturedOut.close();
+        }
+    }
+
     private static void reapAndDisplayCompletedJobs() {
         // Find completed jobs
         List<BackgroundJob> completedJobs = new ArrayList<>();
@@ -862,64 +928,96 @@ public class Main {
                         continue;
                     }
 
-                    Path leftExecutable = findExecutable(commandParts.get(0));
-                    Path rightExecutable = findExecutable(rightCommandParts.get(0));
+                    String leftCmd = commandParts.get(0);
+                    String rightCmd = rightCommandParts.get(0);
+                    boolean leftIsBuiltin = isBuiltin(leftCmd);
+                    boolean rightIsBuiltin = isBuiltin(rightCmd);
+                    
+                    Path leftExecutable = leftIsBuiltin ? null : findExecutable(leftCmd);
+                    Path rightExecutable = rightIsBuiltin ? null : findExecutable(rightCmd);
 
-                    if (leftExecutable != null && rightExecutable != null) {
+                    if ((leftIsBuiltin || leftExecutable != null) && (rightIsBuiltin || rightExecutable != null)) {
                         try {
-                            ProcessBuilder pb1 = new ProcessBuilder(commandParts);
-                            pb1.directory(currentDirectory.toFile());
-                            pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                            pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-                            ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
-                            pb2.directory(currentDirectory.toFile());
-                            pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-                            if (stdoutFile != null) {
-                                if (stdoutOp.endsWith(">>")) {
-                                    pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                            String pipeOutput = null;
+                            
+                            // Execute left command
+                            if (leftIsBuiltin) {
+                                pipeOutput = executeBuiltin(commandParts, System.out, System.err);
+                            } else {
+                                ProcessBuilder pb1 = new ProcessBuilder(commandParts);
+                                pb1.directory(currentDirectory.toFile());
+                                pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                Process process1 = pb1.start();
+                                
+                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                try (java.io.InputStream in1 = process1.getInputStream()) {
+                                    byte[] buffer = new byte[4096];
+                                    int bytesRead;
+                                    while ((bytesRead = in1.read(buffer)) != -1) {
+                                        baos.write(buffer, 0, bytesRead);
+                                    }
+                                }
+                                process1.waitFor();
+                                pipeOutput = baos.toString();
+                            }
+                            
+                            // Execute right command with left's output as input
+                            if (rightIsBuiltin) {
+                                // For builtins on the right, just execute them
+                                // They read from their arguments, not from stdin
+                                PrintStream originalOut = System.out;
+                                PrintStream originalErr = System.err;
+                                
+                                if (stdoutFile != null) {
+                                    File parent = stdoutFile.getParentFile();
+                                    if (parent != null) {
+                                        parent.mkdirs();
+                                    }
+                                    boolean append = stdoutOp.endsWith(">>");
+                                    PrintStream fileOut = new PrintStream(new FileOutputStream(stdoutFile, append));
+                                    System.setOut(fileOut);
+                                    try {
+                                        executeBuiltin(rightCommandParts, originalOut, originalErr);
+                                    } finally {
+                                        System.setOut(originalOut);
+                                        fileOut.close();
+                                    }
                                 } else {
-                                    pb2.redirectOutput(ProcessBuilder.Redirect.to(stdoutFile));
+                                    executeBuiltin(rightCommandParts, originalOut, originalErr);
                                 }
                             } else {
-                                pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                            }
-
-                            Process process1 = pb1.start();
-                            Process process2 = pb2.start();
-
-                            // Connect stdout of process1 to stdin of process2
-                            try (java.io.InputStream in1 = process1.getInputStream();
-                                 java.io.OutputStream out2 = process2.getOutputStream()) {
-                                byte[] buffer = new byte[4096];
-                                int bytesRead;
-                                while ((bytesRead = in1.read(buffer)) != -1) {
-                                    out2.write(buffer, 0, bytesRead);
+                                ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
+                                pb2.directory(currentDirectory.toFile());
+                                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                if (stdoutFile != null) {
+                                    if (stdoutOp.endsWith(">>")) {
+                                        pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                                    } else {
+                                        pb2.redirectOutput(ProcessBuilder.Redirect.to(stdoutFile));
+                                    }
+                                } else {
+                                    pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                }
+                                
+                                Process process2 = pb2.start();
+                                
+                                // Write pipe output to process2's stdin
+                                try (java.io.OutputStream out2 = process2.getOutputStream()) {
+                                    out2.write(pipeOutput.getBytes());
                                     out2.flush();
                                 }
-                            }
-
-                            if (background) {
-                                int jobNumber = getNextJobNumber();
-                                backgroundJobs.add(new BackgroundJob(
-                                        jobNumber,
-                                        process2.pid(),
-                                        input.trim(),
-                                        process2
-                                ));
-                                System.out.println("[" + jobNumber + "] " + process2.pid());
-                            } else {
-                                process1.waitFor();
+                                
                                 process2.waitFor();
                             }
                         } catch (Exception e) {
                             System.err.println("Error executing pipeline: " + e.getMessage());
                         }
                     } else {
-                        if (leftExecutable == null) {
-                            System.out.println(commandParts.get(0) + ": command not found");
+                        if (!(leftIsBuiltin || leftExecutable != null)) {
+                            System.out.println(leftCmd + ": command not found");
                         } else {
-                            System.out.println(rightCommandParts.get(0) + ": command not found");
+                            System.out.println(rightCmd + ": command not found");
                         }
                     }
                 } else {
