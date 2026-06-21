@@ -966,8 +966,8 @@ public class Main {
                             if (rightIsBuiltin) {
                                 // For builtins on the right, just execute them
                                 // They read from their arguments, not from stdin
-                                PrintStream originalOut = System.out;
-                                PrintStream originalErr = System.err;
+                                PrintStream pipeOriginalOut = System.out;
+                                PrintStream pipeOriginalErr = System.err;
                                 
                                 if (stdoutFile != null) {
                                     File parent = stdoutFile.getParentFile();
@@ -975,16 +975,16 @@ public class Main {
                                         parent.mkdirs();
                                     }
                                     boolean append = stdoutOp.endsWith(">>");
-                                    PrintStream fileOut = new PrintStream(new FileOutputStream(stdoutFile, append));
-                                    System.setOut(fileOut);
+                                    PrintStream pipeFileOut = new PrintStream(new FileOutputStream(stdoutFile, append));
+                                    System.setOut(pipeFileOut);
                                     try {
-                                        executeBuiltin(rightCommandParts, originalOut, originalErr);
+                                        executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
                                     } finally {
-                                        System.setOut(originalOut);
-                                        fileOut.close();
+                                        System.setOut(pipeOriginalOut);
+                                        pipeFileOut.close();
                                     }
                                 } else {
-                                    executeBuiltin(rightCommandParts, originalOut, originalErr);
+                                    executeBuiltin(rightCommandParts, pipeOriginalOut, pipeOriginalErr);
                                 }
                             } else {
                                 ProcessBuilder pb2 = new ProcessBuilder(rightCommandParts);
