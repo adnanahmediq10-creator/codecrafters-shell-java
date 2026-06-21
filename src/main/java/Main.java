@@ -1022,6 +1022,7 @@ public class Main {
                     }
                 }
 
+                else {
                     Path executable = findExecutable(commandName);
 
                     if (executable != null) {
