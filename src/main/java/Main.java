@@ -622,7 +622,7 @@ public class Main {
                 }
             }
 
-            List<String> commandParts = leftCommandParts;
+            commandParts = leftCommandParts;
             boolean hasPipe = (pipeIndex >= 0);
 
             if (commandParts.isEmpty()) {
